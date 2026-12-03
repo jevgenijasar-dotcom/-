@@ -1,0 +1,170 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Лимфодренажная зарядка — плеер</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Nunito:wght@400;700;800&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#f4f8f7,#0f1716);--card:light-dark(#fff,#18221f);--ink:light-dark(#17302b,#e3efec);--mute:light-dark(#5d7570,#93a9a4);--acc:#1f9e86;--acc2:light-dark(#d9f2ec,#1d3a34);--line:light-dark(#dbe6e3,#26332f)}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Nunito,system-ui,sans-serif}
+.wrap{max-width:1200px;margin:0 auto;padding:20px max(4vw,14px) 40px}
+h1{font-size:clamp(24px,3.4vw,36px);line-height:1.1;margin:0 0 4px}
+.sub{color:var(--mute);margin:0 0 16px}
+.grid{display:grid;grid-template-columns:minmax(0,1.7fr) minmax(0,1fr);gap:20px;align-items:start}
+@media(max-width:860px){.grid{grid-template-columns:minmax(0,1fr)}}
+.stage{background:#000;border-radius:14px;overflow:hidden;aspect-ratio:16/9;position:relative}
+#yt,#yt iframe{position:absolute;inset:0;width:100%;height:100%}
+.now{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px 16px;margin-top:12px}
+.now .lbl{color:var(--acc);font-weight:800;font-size:14px}
+.now h2{margin:2px 0 4px;font-size:22px;line-height:1.2}
+.now p{margin:0;color:var(--mute)}
+.bar{height:6px;background:var(--acc2);border-radius:3px;margin-top:12px;overflow:hidden}
+.bar i{display:block;height:100%;width:0;background:var(--acc);transition:width .4s}
+.ctl{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px;align-items:center}
+button{font:inherit;font-weight:700;border:0;border-radius:10px;padding:10px 16px;min-height:44px;cursor:pointer;background:var(--acc2);color:var(--ink)}
+button.main{background:var(--acc);color:#fff}
+button:focus-visible,label:focus-within{outline:3px solid var(--acc);outline-offset:2px}
+.opt{display:flex;gap:6px;align-items:center;color:var(--mute);font-size:15px;padding:0 6px}
+.opt input{width:18px;height:18px;accent-color:var(--acc)}
+.count{margin-left:auto;color:var(--mute);font-size:15px}
+.list{background:var(--card);border:1px solid var(--line);border-radius:14px;max-height:78vh;overflow:auto}
+.list h3{margin:0;padding:10px 14px 4px;font-size:13px;color:var(--mute);position:sticky;top:0;background:var(--card)}
+.it{display:flex;gap:10px;width:100%;text-align:left;background:none;border-radius:0;padding:8px 14px;min-height:40px;font-weight:400}
+.it b{flex:none;width:2.6em;color:var(--acc)}
+.it.on{background:var(--acc2);font-weight:700}
+.it.off{display:none}
+.warn{font-size:14px;color:var(--mute);margin-top:14px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>Лимфодренажная зарядка</h1>
+  <p class="sub">Отрывки из 18 видео подряд, в порядке комплекса. Каждое упражнение — один раз.</p>
+  <div class="grid">
+    <div>
+      <div class="stage"><div id="yt"></div></div>
+      <div class="now">
+        <div class="lbl" id="lbl">Нажмите «Начать»</div>
+        <h2 id="ttl">Общая лимфодренажная зарядка</h2>
+        <p id="cue">Около 40 минут. Короткая версия — около 15 минут.</p>
+        <p id="src" style="font-size:14px;margin-top:6px"></p>
+        <div class="bar"><i id="prog"></i></div>
+        <div class="ctl">
+          <button id="prev" aria-label="Предыдущее">◀ Назад</button>
+          <button id="play" class="main">Начать</button>
+          <button id="next" aria-label="Следующее">Дальше ▶</button>
+          <label class="opt"><input type="checkbox" id="short"> Короткая версия</label>
+          <label class="opt"><input type="checkbox" id="face"> + массаж лица</label>
+          <span class="count" id="count"></span>
+        </div>
+      </div>
+      <p class="warn">При болезнях сердца, тромбозе, онкологии, острых воспалениях, беременности сначала спросите врача. Упражнения 4.4, 4.6 и 5.3 не делают при язве, остром колите, диарее и кишечной непроходимости. Если отрывок не играет (автор запретил встраивание), плеер сам перейдёт к следующему.</p>
+    </div>
+    <div class="list" id="list"></div>
+  </div>
+</div>
+<script>
+{
+const B={1:'Блок 1. Дыхание и «открытие» узлов',2:'Блок 2. Разгон стоя',3:'Блок 3. Приседы, выпады, наклоны',4:'Блок 4. На коврике',5:'Блок 5. Лёжа и завершение',6:'Бонус: самомассаж лица'};
+// [номер, название, подсказка, автор, videoId, старт(сек), конец(сек), короткая версия?]
+const C=[
+['1.1','Дыхание в рёбра','Ладони на нижние рёбра, вдох во все стороны, на выдохе мягко сжать.','Ревитоника','aDvQao0HWIQ',232,345,1],
+['1.2','Подмышки и ключицы','Костяшками мягкие круги в подмышке, затем под ключицей.','Орлова','QCZ-49CYt70',30,180,1],
+['1.3','Похлопывания всего тела','Лицо → шея → грудина → к подмышкам → руки → ноги снизу вверх.','GESS','4mrpcvFYMBk',150,257,1],
+['1.4','«Крапивка»','Лёгкие встречные скручивания кожи по ноге снизу вверх.','GESS','4mrpcvFYMBk',257,287,1],
+['1.5','Сброс рук со звуком «ха»','Вдох — руки вверх, на носки; выдох «ха» — руки падают, лёгкий присед.','ЛФК каждый день','78xzzZFMIPE',24,88,1],
+['2.1','Перекаты пятка — носок','На пятки — таз назад, толчок на носки — таз вперёд.','Орлова','x-3f8uwkQzw',94,176,1],
+['2.2','Шаги на полупальцах','Поочерёдно опускайте пятку, руки вверх — «поднимаем потолок».','Орлова','x-3f8uwkQzw',600,714,0],
+['2.3','Носки + рука вверх','На вдохе на носки и одну руку вверх, затем другую.','Китайская зарядка','b59HCcjBpPs',25,88,0],
+['2.4','Тряска «дерево»','Колени мягкие, мелко пружиним всем телом.','GESS','4mrpcvFYMBk',121,152,1],
+['2.5','Кулаки и стряхивание кистей','Сжимать-разжимать: руки вперёд, вверх, в стороны.','Шинкевич','Cw6hyahAG9g',112,140,0],
+['2.6','Махи руками','Расслабленные руки маятником, потом крест-накрест, потом вверх-вниз.','ДелайТело','oVqazppvReA',75,225,1],
+['2.7','Повороты корпуса','Руки свободно обвивают тело, колени пружинят.','ДелайТело','oVqazppvReA',225,270,0],
+['2.8','Мягкие прыжки','Невысоко, пятки едва отрываются. Без прыжков — пружиньте пятками.','Луценко','c0x67JYA9as',22,68,1],
+['2.9','Обнять себя — раскрыться','Обнять себя и широко раскрыть грудь, меняя руку сверху.','Кужовник','7XqwB3y_iwE',355,395,0],
+['2.9','Округлить — раскрыть грудь','Руки за головой: выдох — округлиться, вдох — раскрыться.','Mari Stretching','yqlXohbLxgs',130,178,0],
+['2.10','Колено вверх, руки к колену','Колено как можно выше, обе руки к нему.','Китайская зарядка','b59HCcjBpPs',300,345,0],
+['2.11','Мах ногой маятником','Держась за опору, нога вперёд-назад, потом другая.','ДелайТело','oVqazppvReA',270,390,0],
+['3.1','Приседания','Колени по второму пальцу, вниз на вдохе, вверх на выдохе.','Орлова','x-3f8uwkQzw',300,385,1],
+['3.2','Плие с подъёмом на носки','Широко, носки наружу; вверх на носки с хлопком над головой.','Китайская зарядка','b59HCcjBpPs',360,420,0],
+['3.3','Боковые перекаты в приседе','Вес с ноги на ногу, носок прямой ноги на себя.','Китайская зарядка','b59HCcjBpPs',88,150,0],
+['3.4','Присед-реверанс','Нога за ногу, присесть и вытолкнуть себя и руки вверх.','Орлова','x-3f8uwkQzw',168,270,0],
+['3.5','Выпад назад с махами рук','30 сек махи назад, смена ноги, 30 сек махи вперёд.','Китайская зарядка','b59HCcjBpPs',150,240,0],
+['3.6','Скрутка в приседе','Одна рука на бедре, другая к полу и вверх.','Орлова','x-3f8uwkQzw',385,470,0],
+['3.7','Руки вверх — локти вниз','Резкий выдох: локти к бокам, кулаки, нога назад на носок.','Китайская зарядка','b59HCcjBpPs',240,300,0],
+['3.8','Наклоны в стороны','Руки за головой, наклоны вправо-влево.','Кужовник','7XqwB3y_iwE',415,475,0],
+['3.8','Круги корпусом','Взяться за локти и рисовать большой круг.','Метельская','w7wc9YeMlmw',245,275,0],
+['3.9','Отжимания','Можно с колен, с паузами. 10–15 раз.','Луценко','c0x67JYA9as',150,212,0],
+['3.10','Скручивание вниз и наверх','Позвонок за позвонком вниз и вверх, 3 раза.','Орлова','x-3f8uwkQzw',712,800,0],
+['4.1','Кошка с боковыми изгибами','Вытянуться — округлиться, затем «посмотреть на хвост».','Шинкевич','Cw6hyahAG9g',355,465,0],
+['4.2','Скрутка на четвереньках','Локоть к противоположной кисти и раскрыться вверх.','Mari Stretching','yqlXohbLxgs',220,298,0],
+['4.3','Волна в собаку','Из позы ребёнка вперёд и обратно, затем собака мордой вниз.','Mari Stretching','yqlXohbLxgs',298,365,0],
+['4.4','Прогиб с поворотами','Лёжа на животе: прогиб и быстрые повороты влево-вправо, 4 раза.','Сахний','8XtR7ajY-GM',60,118,0],
+['4.5','Ходьба на ягодицах','Вперёд до края коврика и обратно.','Кужовник','7XqwB3y_iwE',830,872,0],
+['4.6','Скрутка на корточках','Колено к полу, поворот корпуса, бедро давит на живот.','Сахний','8XtR7ajY-GM',210,272,0],
+['4.7','Бабочка: скольжение стоп','Стопы на полотенце, от себя и к себе.','Семенова','1zwL9uq1Hyc',30,150,0],
+['4.7','Бабочка: взмахи коленями','Руками толкаем пол, колени — как крылья.','Семенова','1zwL9uq1Hyc',360,420,0],
+['4.8','Русалка','Стопу перед коленом и назад, затем подъёмы таза. Обе стороны.','Семенова','1zwL9uq1Hyc',150,358,0],
+['5.1','«Таракан»','Руки и ноги вверх, трясти расслабленно и быстро.','Mari Stretching','yqlXohbLxgs',365,428,1],
+['5.2','Простукивание стоп','Носок на себя, кулаком по стопе 10 раз, каждая нога.','GESS','4mrpcvFYMBk',285,330,0],
+['5.3','Колено к груди','Поочерёдно и обеими, на задержке дыхания.','Сахний','8XtR7ajY-GM',280,348,0],
+['5.4','Ноги на стену','Лежать 3–5 минут, стопы наружу-внутрь, на себя-от себя.','Семенова','9XvZkDMghiE',137,345,1],
+['Б','Самомассаж лица','Лёгкие движения, без крема, кожу не тянуть.','Орлова','QCZ-49CYt70',180,790,2]
+].map((a,i)=>({n:a[0],t:a[1],c:a[2],a:a[3],v:a[4],s:a[5],e:a[6],k:a[7],b:a[0]==='Б'?6:+a[0][0],i}));
+
+const $=id=>document.getElementById(id);
+const fmt=s=>Math.floor(s/60)+':'+String(s%60).padStart(2,'0');
+let P=null,ready=false,cur=-1,started=false,timer=null,lastBlock=0;
+
+function active(){const sh=$('short').checked,fa=$('face').checked;return C.filter(x=>x.k===2?fa:(!sh||x.k===1))}
+function render(){
+  const act=new Set(active().map(x=>x.i));let h='',b=0;
+  for(const x of C){if(x.b!==b){b=x.b;h+='<h3>'+B[b]+'</h3>'}
+    h+='<button class="it'+(act.has(x.i)?'':' off')+(x.i===cur?' on':'')+'" data-i="'+x.i+'"><b>'+x.n+'</b><span>'+x.t+'</span></button>'}
+  $('list').innerHTML=h;
+  for(const g of $('list').querySelectorAll('h3')){let n=g.nextElementSibling,any=false;while(n&&n.tagName!=='H3'){if(!n.classList.contains('off'))any=true;n=n.nextElementSibling}g.style.display=any?'':'none'}
+  const tot=active().reduce((s,x)=>s+x.e-x.s,0);$('count').textContent=active().length+' отрывков · '+Math.round(tot/60)+' мин';
+}
+function show(x){
+  const L=active(),pos=L.findIndex(y=>y.i===x.i);
+  $('lbl').textContent=B[x.b]+' · '+(pos+1)+' из '+L.length;
+  $('ttl').textContent=x.n+' '+x.t;$('cue').textContent=x.c;
+  $('src').innerHTML='';const a=document.createElement('a');a.href='https://youtu.be/'+x.v+'?t='+x.s;a.textContent='Источник: '+x.a+', '+fmt(x.s)+'–'+fmt(x.e);a.style.color='inherit';$('src').append(a);
+  $('prog').style.width=Math.round(100*pos/Math.max(1,L.length-1))+'%';
+}
+function go(i){
+  const x=C[i];if(!x)return;cur=i;show(x);render();
+  const el=$('list').querySelector('[data-i="'+i+'"]');if(el)el.scrollIntoView({block:'nearest'});
+  if(ready){P.loadVideoById({videoId:x.v,startSeconds:x.s,endSeconds:x.e});}
+}
+function step(d){const L=active();let p=L.findIndex(y=>y.i===cur);
+  if(p<0){p=d>0?-1:L.length}const n=L[p+d];if(n)go(n.i);else if(d>0){done()}}
+function done(){$('lbl').textContent='Готово';$('ttl').textContent='Зарядка закончена';$('cue').textContent='Спокойно посидите пару секунд, потом вставайте.';$('src').textContent='';$('prog').style.width='100%';try{P.stopVideo()}catch(e){}}
+
+window.onYouTubeIframeAPIReady=function(){
+  P=new YT.Player('yt',{width:'100%',height:'100%',playerVars:{rel:0,modestbranding:1,playsinline:1,origin:location.origin},
+    events:{onReady:()=>{ready=true;if(started&&cur>=0)go(cur)},
+      onStateChange:e=>{if(e.data===YT.PlayerState.ENDED)step(1);$('play').textContent=e.data===YT.PlayerState.PLAYING?'Пауза':'Играть'},
+      onError:()=>{$('cue').textContent='Этот отрывок не встраивается, переходим к следующему…';setTimeout(()=>step(1),2500)}}});
+  timer=setInterval(()=>{if(!ready||cur<0)return;const x=C[cur];try{if(P.getVideoData().video_id===x.v&&P.getCurrentTime()>=x.e-0.3&&P.getPlayerState()===1)step(1)}catch(e){}},500);
+};
+const tag=document.createElement('script');tag.src='https://www.youtube.com/iframe_api';document.head.append(tag);
+
+$('play').onclick=()=>{
+  if(!started){started=true;go(active()[0].i);return}
+  if(!ready)return;const st=P.getPlayerState();st===1?P.pauseVideo():P.playVideo();
+};
+$('next').onclick=()=>{started=true;step(1)};
+$('prev').onclick=()=>{started=true;step(-1)};
+$('list').onclick=e=>{const b=e.target.closest('.it');if(b){started=true;go(+b.dataset.i)}};
+$('short').onchange=$('face').onchange=()=>{render();if(cur>=0)show(C[cur])};
+document.addEventListener('keydown',e=>{if(e.target.tagName==='INPUT')return;if(e.key==='ArrowRight')step(1);if(e.key==='ArrowLeft')step(-1)});
+render();
+}
+</script>
+</body>
+</html>
